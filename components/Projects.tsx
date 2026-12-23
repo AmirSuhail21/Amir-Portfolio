@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import ProjectsShowMore from "@/components/ProjectsShowMore";
 
 type ProjectSkill = {
   project_id: string;
@@ -20,16 +21,26 @@ export default async function Projects() {
       live_url,
       github_url,
       featured,
+      sort_order,
       project_types (
         name
       )
     `)
-    .order("featured", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("sort_order", { ascending: true });
 
   if (projectsError) {
     console.error("Projects fetch error:", projectsError.message);
     return null;
+  }
+
+  const { data: displaySettings, error: settingsError } = await supabase
+    .from("portfolio_settings")
+    .select("show_more_projects, initial_visible_projects")
+    .eq("id", true)
+    .single();
+
+  if (settingsError) {
+    console.error("Project display settings fetch error:", settingsError.message);
   }
 
   const { data: projectSkills, error: skillsError } = await supabase
@@ -103,7 +114,12 @@ export default async function Projects() {
 
         {/* Projects */}
         {projects && projects.length > 0 ? (
-          <div className="mt-14 grid gap-7 lg:grid-cols-2">
+          <ProjectsShowMore
+            initialVisibleProjects={
+              displaySettings?.initial_visible_projects ?? 8
+            }
+            showMoreProjects={displaySettings?.show_more_projects ?? false}
+          >
             {projects.map((project) => {
               const skills = skillsByProject.get(project.id) ?? [];
               const isFeatured = project.featured;
@@ -111,18 +127,17 @@ export default async function Projects() {
               return (
                 <article
                   key={project.id}
-                  className={`group relative overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--card)] shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/40 hover:shadow-xl dark:shadow-black/20 ${
-                    isFeatured ? "lg:col-span-2" : ""
-                  }`}
+                  className={`group relative overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--card)] shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/40 hover:shadow-xl dark:shadow-black/20 ${isFeatured ? "lg:col-span-2" : ""
+                    }`}
                 >
                   {/* Project image */}
-                  {project.image ? (
+                  {/* Project image */}
+                  {project.image && (
                     <div
-                      className={`relative overflow-hidden border-b border-[var(--border)] bg-[var(--surface)] ${
-                        isFeatured
-                          ? "aspect-[16/8] sm:aspect-[16/7]"
-                          : "aspect-[16/9]"
-                      }`}
+                      className={`relative overflow-hidden border-b border-[var(--border)] bg-[var(--surface)] ${isFeatured
+                        ? "aspect-[16/8] sm:aspect-[16/7]"
+                        : "aspect-[16/9]"
+                        }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -141,39 +156,12 @@ export default async function Projects() {
                         </div>
                       )}
                     </div>
-                  ) : (
-                    <div
-                      className={`relative flex items-center justify-center overflow-hidden border-b border-[var(--border)] bg-[var(--surface)] ${
-                        isFeatured
-                          ? "aspect-[16/8] sm:aspect-[16/7]"
-                          : "aspect-[16/9]"
-                      }`}
-                    >
-                      <div className="absolute h-40 w-40 rounded-full bg-[var(--accent)]/10 blur-3xl" />
-
-                      <div className="relative text-center">
-                        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--card)] text-xl font-black text-[var(--accent)]">
-                          {project.title.slice(0, 2).toUpperCase()}
-                        </div>
-
-                        <p className="mt-3 text-xs font-medium text-[var(--muted)]">
-                          Project Preview
-                        </p>
-                      </div>
-
-                      {isFeatured && (
-                        <div className="absolute left-5 top-5 rounded-full border border-[var(--border)] bg-[var(--card)]/80 px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)] backdrop-blur-xl">
-                          Featured Project
-                        </div>
-                      )}
-                    </div>
                   )}
 
                   {/* Content */}
                   <div
-                    className={`p-6 sm:p-8 ${
-                      isFeatured ? "lg:p-10" : ""
-                    }`}
+                    className={`p-6 sm:p-8 ${isFeatured ? "lg:p-10" : ""
+                      }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       {project.project_types?.[0]?.name && (
@@ -191,11 +179,10 @@ export default async function Projects() {
 
                     <div className="mt-5 flex items-start justify-between gap-6">
                       <h3
-                        className={`font-black tracking-[-0.03em] ${
-                          isFeatured
-                            ? "text-3xl sm:text-4xl"
-                            : "text-2xl"
-                        }`}
+                        className={`font-black tracking-[-0.03em] ${isFeatured
+                          ? "text-3xl sm:text-4xl"
+                          : "text-2xl"
+                          }`}
                       >
                         {project.title}
                       </h3>
@@ -207,9 +194,8 @@ export default async function Projects() {
 
                     {project.description && (
                       <p
-                        className={`mt-4 max-w-3xl text-sm leading-7 text-[var(--muted)] ${
-                          isFeatured ? "sm:text-base sm:leading-8" : ""
-                        }`}
+                        className={`mt-4 max-w-3xl text-sm leading-7 text-[var(--muted)] ${isFeatured ? "sm:text-base sm:leading-8" : ""
+                          }`}
                       >
                         {project.description}
                       </p>
@@ -255,7 +241,7 @@ export default async function Projects() {
                 </article>
               );
             })}
-          </div>
+          </ProjectsShowMore>
         ) : (
           <div className="mt-14 rounded-[2rem] border border-[var(--border)] bg-[var(--card)] p-10 text-center shadow-sm">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--accent)]">

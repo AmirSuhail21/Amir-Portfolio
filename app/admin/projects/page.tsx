@@ -2,7 +2,8 @@ import Link from "next/link";
 import DeleteProjectButton from "@/components/admin/DeleteProjectButton";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-
+import ProjectReorderControls from "@/components/admin/ProjectReorderControls";
+import ProjectDisplaySettings from "@/components/admin/ProjectDisplaySettings";
 
 export default async function AdminProjectsPage() {
   const supabase = await createSupabaseServerClient();
@@ -34,16 +35,26 @@ export default async function AdminProjectsPage() {
       live_url,
       github_url,
       featured,
+      sort_order,
       created_at,
       project_types (
         id,
         name
       )
     `)
-    .order("created_at", { ascending: false });
+    .order("sort_order", { ascending: true });
 
   if (projectsError) {
     throw new Error(projectsError.message);
+  }
+  const { data: displaySettings, error: settingsError } = await supabase
+    .from("portfolio_settings")
+    .select("show_more_projects, initial_visible_projects")
+    .eq("id", true)
+    .single();
+
+  if (settingsError) {
+    throw new Error(settingsError.message);
   }
 
   return (
@@ -114,6 +125,12 @@ export default async function AdminProjectsPage() {
           </Link>
         </section>
 
+        {/* Project Display Settings */}
+        <ProjectDisplaySettings
+          initialShowMore={displaySettings.show_more_projects}
+          initialVisibleProjects={displaySettings.initial_visible_projects}
+        />
+
         {/* Project List */}
         <section className="rounded-[2rem] border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl shadow-black/5 dark:shadow-black/20 sm:p-7">
           <div className="mb-6 border-b border-[var(--border)] pb-5">
@@ -128,7 +145,7 @@ export default async function AdminProjectsPage() {
 
           {projects && projects.length > 0 ? (
             <div className="space-y-4">
-              {projects.map((project) => {
+              {projects.map((project, index) => {
                 const projectType = Array.isArray(project.project_types)
                   ? project.project_types[0]
                   : project.project_types;
@@ -191,6 +208,11 @@ export default async function AdminProjectsPage() {
 
                       {/* Actions */}
                       <div className="flex shrink-0 gap-2">
+                        <ProjectReorderControls
+                          projectId={project.id}
+                          isFirst={index === 0}
+                          isLast={index === projects.length - 1}
+                        />
                         <Link
                           href={`/admin/projects/${project.id}/edit`}
                           className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] transition-all duration-200 hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
